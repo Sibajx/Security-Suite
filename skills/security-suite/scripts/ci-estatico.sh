@@ -47,6 +47,12 @@ if ls "$PROY"/**/*.sql "$PROY"/supabase "$PROY"/firestore.rules >/dev/null 2>&1 
   else [ $? -eq 1 ] && grave "🔴 **Supabase/Firebase**: tabla sin RLS, política abierta o service_role pública (ver supabase-rls.py)."; fi
 fi
 
+# 3b) Cadena de suministro (X19)
+if ls "$PROY"/**/package.json "$PROY"/package.json "$PROY"/**/Dockerfile "$PROY"/Dockerfile >/dev/null 2>&1; then
+  python3 "$SK/scripts/deps-revisar.py" "$PROY" >/dev/null 2>&1
+  [ $? -eq 1 ] && grave "🔴 **Cadena de suministro**: script de instalación de npm, versión abierta, sin lockfile o APT sin verificar (ver deps-revisar.py)."
+fi
+
 # 4) GraphQL (estático)
 if grep -rql "apollo\|graphql-yoga\|@nestjs/graphql\|graphene\|strawberry\|ariadne" "$PROY" --include=*.ts --include=*.js --include=*.py 2>/dev/null; then
   python3 "$SK/scripts/graphql-revisar.py" "$PROY" >/dev/null 2>&1

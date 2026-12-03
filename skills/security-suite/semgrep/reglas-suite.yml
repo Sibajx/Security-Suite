@@ -252,3 +252,93 @@ rules:
       - metavariable-regex:
           metavariable: $V
           regex: (?i).*(param|query|body|req|id).*
+
+  - id: security-suite.nosql-injection-js
+    message: >-
+      9 (NoSQL): el cuerpo/query de la petición llega crudo a un filtro de Mongo. Un {"$ne":null}/{"$gt":""} salta la
+      comparación. Validar que los valores sean del tipo esperado (no objetos) y rechazar claves que empiecen con $,
+      o usar un esquema (Zod).
+    severity: ERROR
+    languages: [javascript, typescript]
+    metadata: {chequeo: "9", categoria: nosql}
+    patterns:
+      - metavariable-regex:
+          metavariable: $SRC
+          regex: ^(body|query|params)$
+      - pattern-either:
+          - pattern: $COLL.find($REQ.$SRC, ...)
+          - pattern: $COLL.findOne($REQ.$SRC, ...)
+          - pattern: $COLL.findOneAndUpdate($REQ.$SRC, ...)
+          - pattern: $COLL.updateOne($REQ.$SRC, ...)
+          - pattern: $COLL.updateMany($REQ.$SRC, ...)
+          - pattern: $COLL.deleteOne($REQ.$SRC, ...)
+          - pattern: $COLL.deleteMany($REQ.$SRC, ...)
+          - pattern: $COLL.countDocuments($REQ.$SRC, ...)
+
+  - id: security-suite.prototype-pollution-js
+    message: >-
+      X15: fusión profunda de datos del usuario en un objeto (lodash merge/defaultsDeep, o un merge recursivo). Permite
+      escribir __proto__/constructor y contaminar Object.prototype. Usar Object.create(null)/Map, lista blanca de claves
+      o rechazar __proto__/constructor/prototype.
+    severity: WARNING
+    languages: [javascript, typescript]
+    metadata: {chequeo: X15, categoria: prototype-pollution}
+    patterns:
+      - metavariable-regex:
+          metavariable: $SRC
+          regex: ^(body|query|params)$
+      - pattern-either:
+          - pattern: $_.merge($A, <... $REQ.$SRC ...>, ...)
+          - pattern: $_.mergeWith($A, <... $REQ.$SRC ...>, ...)
+          - pattern: $_.defaultsDeep($A, <... $REQ.$SRC ...>, ...)
+          - pattern: $_.set($O, $REQ.$SRC.$P, ...)
+
+  - id: security-suite.ssti-py
+    message: >-
+      X16 (SSTI): plantilla construida con datos del usuario (render_template_string con f-string/concat, o Template(dato)).
+      Permite ejecutar código en el servidor ({{7*7}}). Cargar la plantilla de un archivo fijo y pasar el dato como
+      variable de contexto, nunca concatenado al texto de la plantilla.
+    severity: ERROR
+    languages: [python]
+    metadata: {chequeo: X16, categoria: ssti}
+    patterns:
+      - pattern-either:
+          - pattern: render_template_string(f"...", ...)
+          - pattern: render_template_string($A + $B, ...)
+          - pattern: render_template_string($S.format(...), ...)
+          - pattern: Template(f"...").render(...)
+          - pattern: Template($A + $B).render(...)
+          - pattern: $ENV.from_string(f"...").render(...)
+
+  - id: security-suite.ssti-js
+    message: >-
+      X16 (SSTI): motor de plantillas compilado con datos del usuario (Handlebars/EJS/Pug/lodash template). Permite
+      ejecutar código en el servidor. La plantilla es fija; el dato va como variable al render.
+    severity: ERROR
+    languages: [javascript, typescript]
+    metadata: {chequeo: X16, categoria: ssti}
+    patterns:
+      - pattern-either:
+          - pattern: Handlebars.compile(<... $REQ.body ...>)
+          - pattern: Handlebars.compile(<... $REQ.query ...>)
+          - pattern: ejs.render(<... $REQ.body ...>, ...)
+          - pattern: ejs.compile(<... $REQ.body ...>, ...)
+          - pattern: pug.compile(<... $REQ.body ...>, ...)
+          - pattern: $_.template(<... $REQ.body ...>)
+
+  - id: security-suite.redos-regex-del-usuario
+    message: >-
+      X18 (ReDoS): se compila una expresión regular que viene del usuario. Un patrón con backtracking catastrófico
+      congela el proceso. No compilar regex del usuario; si hace falta, acotar longitud y usar un motor lineal (RE2).
+    severity: WARNING
+    languages: [python]
+    metadata: {chequeo: X18, categoria: redos}
+    patterns:
+      - pattern-either:
+          - pattern: re.compile($REQ.$F, ...)
+          - pattern: re.compile($REQ[...], ...)
+          - pattern: re.match($REQ.$F, ...)
+          - pattern: re.search($REQ.$F, ...)
+      - metavariable-regex:
+          metavariable: $REQ
+          regex: (?i)(request|req|body|params|query|args|form|datos|entrada|user)

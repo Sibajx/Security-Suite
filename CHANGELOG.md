@@ -2,6 +2,26 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.4.0] — 2026-12-03
+
+### Agregado — más clases de ataque (cada una con reglas/pruebas)
+- **X14 Toma de cuenta por flujos de auth**: recuperación de contraseña, OAuth/SSO (`redirect_uri`, `state`, PKCE,
+  `email_verified`), fijación de sesión. Prueba en vivo con `flujo.py`.
+- **9 NoSQL**: inyección de operadores de Mongo (`$ne`/`$where`) desde el cuerpo; regla `nosql-injection-js`.
+- **X15 Prototype pollution** (Node): `_.merge`/`defaultsDeep`/`_.set` con datos del usuario; regla `prototype-pollution-js`.
+- **X16 SSTI**: plantillas construidas con datos del usuario (Jinja2/Handlebars/EJS/Pug); reglas `ssti-py`/`ssti-js`;
+  prueba en vivo `{{7*7}}`.
+- **X17 Inyección de fórmulas en exportaciones** (CSV/XLSX).
+- **X18 ReDoS**: regex del usuario o backtracking catastrófico; regla `redos-regex-del-usuario`.
+- **X19 Cadena de suministro y base del contenedor**: `scripts/deps-revisar.py` (scripts de npm, rangos abiertos,
+  lockfiles, confusión de dependencias, imagen base sin digest, APT sin verificar — CVE-2026-109518). Cableado en
+  ci-estatico.sh y en la Fase 1.
+- **BFLA + inventario de API** (ampliación del chequeo 4).
+
+### Contexto
+Incorpora las amenazas de 2026: ola de ataques a la cadena de suministro de npm (gusanos con tokens de publicación
+robados, malware que corre al instalar o al importar, confusión de dependencias) y el CVE de APT de Ubuntu.
+
 ## [1.3.0] — 2026-11-27
 
 ### Agregado

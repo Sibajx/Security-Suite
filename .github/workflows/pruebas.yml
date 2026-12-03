@@ -32,6 +32,8 @@ jobs:
         run: bash tests/probar-supabase-rls.sh
       - name: graphql-revisar.py
         run: bash tests/probar-graphql.sh
+      - name: deps-revisar.py
+        run: bash tests/probar-deps.sh
       - name: calificar.py
         run: bash tests/probar-calificar.sh
       - name: chequeos.py, resumir-escaneo.py y cambios-desde.py

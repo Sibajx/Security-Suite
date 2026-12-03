@@ -206,3 +206,19 @@ module.exports = { productionBrowserSourceMaps: false, poweredByHeader: false, a
 ```
 La CSP de arriba es un punto de partida: con scripts en línea de Next hace falta nonce (ver la guía de CSP de Next.js
 para tu versión) o `'unsafe-inline'` en `script-src` mientras tanto.
+
+## 10. Mantener Next.js parcheado (CVEs de 2026)
+
+2026 trajo una racha de fallos graves en Next.js. Sube a **≥ 16.4.5** (rama 16) o **≥ 15.5.29** (rama 15) y revisa los avisos:
+- **RCE sin autenticar**: CVE-2026-94545 (runtime Node), CVE-2026-75604 (CVSS 9.0).
+- **RCE por SVG** en la optimización de imágenes (librsvg): no uses `dangerouslyAllowSVG: true`; si debes, añade CSP:
+  ```js
+  // next.config.js
+  images: { dangerouslyAllowSVG: false, contentSecurityPolicy: "default-src 'none'; sandbox;",
+            remotePatterns: [{ protocol: "https", hostname: "cdn.tudominio.com" }] }  // nunca hostname: "**"
+  ```
+- **Bypass de auth en middleware/proxy**: CVE-2026-64642 (16.0.0–16.2.10) — sucesor de CVE-2025-29927. **No** pongas la
+  única barrera de autorización en el middleware: cada route handler/server action revalida sesión y rol.
+- **Inyección de cabeceras/filtración**: CVE-2026-119348 (fixed 16.4.5).
+
+Corre `npm audit` en CI y fija Next por versión exacta en el lockfile; `deps-revisar.py` avisa de la imagen base y el SVG.

@@ -342,3 +342,13 @@ rules:
       - metavariable-regex:
           metavariable: $REQ
           regex: (?i)(request|req|body|params|query|args|form|datos|entrada|user)
+
+  - id: security-suite.next-svg-peligroso
+    message: >-
+      Next.js: `dangerouslyAllowSVG: true` en la optimización de imágenes. Un SVG subido/remoto puede llevar scripts
+      (XSS) y, con versiones vulnerables de Next, RCE (CVEs de 2026 por SVG/librsvg). Evítalo, o añade una CSP estricta
+      (`contentSecurityPolicy: "default-src 'none'; sandbox;"`) y mantén Next parcheado (≥ 16.4.5 / 15.5.29).
+    severity: WARNING
+    languages: [javascript, typescript, json]
+    metadata: {chequeo: "8", categoria: nextjs}
+    pattern-regex: dangerouslyAllowSVG\s*:\s*true

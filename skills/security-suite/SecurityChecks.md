@@ -13,10 +13,10 @@ Estados por chequeo: ✅ cumple · ❌ falla · ⚠️ parcial · N/A no aplica 
 
 | Agente | Chequeos |
 |---|---|
-| `infra-secretos` | 1, 2, 3, 16, 17, 19, 20, X5, X6, X7, X8, X9, X12 |
-| `acceso` | 4, 5, 6, 10, 11, 12, X4, X10 |
-| `entradas` | 7, 8, 9, 13, 14, 15, 18, X1, X2, X3, X11, X13 |
-| `pentester` | confirma en vivo cualquier chequeo; dueño en vivo de 11, 16, 17, 18; herramientas: matriz de permisos (4–6), JWT (5), carrera y flujos (X4), fuzzing (7, 19), códigos cortos (11), webhook sin firma (X10) |
+| `infra-secretos` | 1, 2, 3, 16, 17, 19, 20, X5, X6, X7, X8, X9, X12, X19 |
+| `acceso` | 4, 5, 6, 10, 11, 12, X4, X10, X14 |
+| `entradas` | 7, 8, 9, 13, 14, 15, 18, X1, X2, X3, X11, X13, X15, X16, X17, X18 |
+| `pentester` | confirma en vivo cualquier chequeo; dueño en vivo de 11, 16, 17, 18; herramientas: matriz de permisos (4–6, BFLA), JWT (5), carrera y flujos (X4, X14), fuzzing (7, 19), códigos cortos (11), webhook sin firma (X10), SSTI (X16) |
 
 ---
 
@@ -39,6 +39,10 @@ estuvo en cualquier commit está comprometido aunque se haya borrado después �
 
 **4. Proteger ruta admin — CRÍTICA.** Paneles admin/dueño detrás de auth **verificada en el servidor** + rol.
 Ocultar el enlace o usar una ruta rara no cuenta. Ideal: además Cloudflare Access / VPN / IP allowlist.
+**BFLA (OWASP API)**: la autorización va **por función**, no solo por ruta: un endpoint que hace una acción de admin
+(cambiar rol, borrar a otro, exportar todo) exige el rol aunque esté bajo `/api/` y no bajo `/admin/`. Un usuario
+bajo no debe poder llamarlo cambiando solo el método (PUT/DELETE) o el id. **Inventario de API**: no dejar versiones
+viejas sin mantener (`/api/v1` junto a `/api/v2`), endpoints de prueba/internos ni `/actuator`,`/metrics` expuestos.
 
 **5. Agregar auth — CRÍTICA.** Cada endpoint que lee o cambia datos privados exige sesión. Contraseñas con
 argon2id o bcrypt (MD5/SHA1/SHA256 sin KDF = falla ALTA). Sesiones con expiración, invalidadas al cerrar sesión
@@ -71,8 +75,12 @@ Si el mass assignment da privilegios → CRÍTICA (también es 6).
 **8. Protección XSS — ALTA.** Sin `innerHTML`, `set:html`, `dangerouslySetInnerHTML`, `v-html`, `|safe`,
 `mark_safe`, `Markup()` con datos de usuario. HTML de usuario → DOMPurify / nh3. CSP como segunda capa.
 
-**9. Evitar SQL injection — CRÍTICA.** Solo consultas parametrizadas u ORM. Nada de f-strings, `%`, `.format()`
-ni concatenación con datos de usuario. Identificadores dinámicos (`ORDER BY`, nombres de tabla) solo por lista blanca.
+**9. Evitar inyección en consultas — CRÍTICA.** SQL: solo consultas parametrizadas u ORM. Nada de f-strings, `%`,
+`.format()` ni concatenación con datos de usuario. Identificadores dinámicos (`ORDER BY`, nombres de tabla) solo por
+lista blanca. **NoSQL (MongoDB/Mongoose, etc.)**: el cuerpo JSON no debe llegar crudo al filtro — un `{"usuario": {"$ne":
+null}}` o `{"$where": "..."}` salta la comparación. Validar que los valores sean del tipo esperado (no objetos),
+rechazar claves que empiecen con `$`, y usar `$eq` explícito o un esquema (Zod/Pydantic). Igual en consultas de Redis,
+LDAP y comandos a otros servicios.
 
 **13. Asegurar subidas — ALTA (CRÍTICA si permite escribir fuera del directorio o ejecutar).** Tipo real por
 magic bytes, tamaño máximo, nombre generado por el servidor (nunca `filename` del cliente), guardado fuera del
@@ -198,3 +206,50 @@ graphql-yoga, Hasura, PostGraphile, Strawberry, Graphene, Ariadne, @nestjs/graph
   hace con un solo POST (`a1: login(...) a2: login(...) …`).
 - **Errores**: sin stack traces ni rutas internas al cliente; desactivar el playground/GraphiQL en producción.
 Script: `scripts/graphql-revisar.py` (estático + introspección y profundidad en vivo, sin extraer datos).
+
+**X14. Toma de cuenta por flujos de auth — CRÍTICA.** Más allá del login (5) y el 2FA: los flujos donde se roban
+cuentas.
+- **Recuperación de contraseña**: token con `secrets`/aleatorio fuerte, de un solo uso, que caduca (≤ 1 h), y que al
+  usarse **cierra las demás sesiones**. El enlace no se filtra por `Referer` ni en logs. No revelar si el correo existe.
+- **OAuth / "login con Google/GitHub"**: `redirect_uri` contra lista blanca exacta (no `startswith`), parámetro `state`
+  anti-CSRF verificado, PKCE en apps públicas, y **no** confiar en un `email` del proveedor sin `email_verified`.
+- **Fijación de sesión**: al iniciar sesión se **emite un id de sesión nuevo** (no se reutiliza el de antes de entrar).
+- **Cambio de correo/contraseña**: pide la contraseña actual o re-autenticación; notifica al correo viejo.
+Prueba de flujos con `flujo.py`.
+
+**X15. Prototype pollution (JS/Node) — ALTA (CRÍTICA si lleva a RCE o salto de auth).** Fusionar en un objeto claves que
+vienen del usuario (`Object.assign`, `_.merge`, `...spread`, parseo de query anidada) permite escribir `__proto__`,
+`constructor` o `prototype` y contaminar `Object.prototype`, cambiando el comportamiento de toda la app (saltarse
+comprobaciones de auth, inyectar opciones a librerías, a veces RCE). Usar `Object.create(null)`, `Map`, listas blancas de
+claves o librerías que ignoran esas claves; rechazar `__proto__`/`constructor`/`prototype` en entradas anidadas.
+
+**X16. SSTI — inyección de plantillas en el servidor — CRÍTICA.** Construir una plantilla desde texto del usuario
+(`render_template_string(f"...{dato}")` en Jinja2, `Template(dato)`, Handlebars/EJS/Pug compilados con datos del usuario,
+Thymeleaf con expresiones) permite ejecutar código en el servidor (`{{7*7}}` → `49` lo confirma; de ahí a RCE). Las
+plantillas se cargan de archivos fijos; los datos del usuario van como **variables de contexto**, nunca concatenados al
+texto de la plantilla. Prueba en vivo con `{{7*7}}`/`${7*7}` (inofensivo).
+
+**X17. Inyección de fórmulas en exportaciones (CSV/XLSX) — MEDIA.** Una celda que empieza con `= + - @` (o tab/CR) se
+ejecuta como fórmula al abrir el archivo en Excel/Sheets (`=cmd|'/c calc'!A1`, exfiltración con `=HYPERLINK`/`WEBSERVICE`).
+Al exportar datos que escribió un usuario, anteponer `'` o un espacio a las celdas que empiecen con esos caracteres, o
+envolver en comillas. (Solarsys ya lo hace con `texto_seguro_csv`.)
+
+**X18. ReDoS — denegación por expresión regular — MEDIA (ALTA si tumba el proceso).** Una regex con backtracking
+catastrófico (`(a+)+$`, `(.*a){10}`, alternancias anidadas) sobre entrada del usuario congela el hilo/proceso con una
+cadena corta. Evitar regex sobre entrada no acotada, no compilar regex que **venga** del usuario, poner límites de
+longitud, y preferir motores lineales (RE2) donde haya patrones complejos.
+
+**X19. Cadena de suministro y base del contenedor — ALTA (ampliación de X5).** 2026 es el año de los ataques a npm/PyPI
+(gusanos que se propagan con tokens de publicación robados, malware que corre **al instalar o al importar**, confusión de
+dependencias). Revisar:
+- **Lockfile + integridad**: `package-lock.json`/`pnpm-lock.yaml`/`poetry.lock`/`uv.lock` versionado; instalar con `npm ci`
+  (no `npm install`) y, en Python, con hashes (`--require-hashes`). Nada de rangos abiertos (`*`, `latest`, `^` sin lock).
+- **Scripts de instalación**: revisar `preinstall`/`install`/`postinstall` en `package.json` (propios y, en lo posible,
+  de dependencias nuevas); en CI usar `npm ci --ignore-scripts` donde se pueda. Dependencias que ejecutan en el `import`
+  son el vector nuevo: fijar versiones y revisar diffs al actualizar.
+- **Confusión de dependencias**: paquetes internos con **scope** (`@miorg/…`) y registro fijado en `.npmrc`
+  (`@miorg:registry=…`), para que npm no baje un paquete público del mismo nombre.
+- **Base del contenedor**: imagen base reciente y fijada por digest (`@sha256:…`); `apt-get update` **antes** de instalar,
+  `--no-install-recommends`, y **nunca** `--allow-unauthenticated` ni `[trusted=yes]` en las fuentes (CVE-2026-109518 de
+  APT: un atacante en la red instala un paquete no verificado → root). Reconstruir para recoger parches del sistema.
+Script: `scripts/deps-revisar.py` (lockfiles, scripts de npm, rangos abiertos, confusión de dependencias, Dockerfile).

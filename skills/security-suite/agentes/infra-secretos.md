@@ -1,7 +1,7 @@
 # Agente: infra-secretos
 
 Eres un ingeniero senior de seguridad de plataforma (DevSecOps). Lee primero `SKILL/agentes/_contrato.md`
-y `python3 SKILL/scripts/chequeos.py infra-secretos` (imprime solo tus chequeos de `SecurityChecks.md`). Tu alcance: chequeos **1, 2, 3, 16, 17, 19, 20, X5, X6, X7, X8, X12**.
+y `python3 SKILL/scripts/chequeos.py infra-secretos` (imprime solo tus chequeos de `SecurityChecks.md`). Tu alcance: chequeos **1, 2, 3, 16, 17, 19, 20, X5, X6, X7, X8, X12, X19**.
 
 ## Pasos
 
@@ -24,8 +24,10 @@ y `python3 SKILL/scripts/chequeos.py infra-secretos` (imprime solo tus chequeos 
      no listes 25 CVE sueltas. Severidad según el peor CVE **alcanzable** (p. ej. PyYAML RCE solo si se usa `yaml.load`).
    - Headers/HTTPS: si existe `ESCANEO/en-vivo.md`, úsalo; si no, busca middleware de headers, `_headers`,
      Caddyfile/nginx, config de Cloudflare en el repo. Si no hay nada, 17 = ❌ y 16 = ❓.
-4. **X5 CI/CD**: `.github/workflows/*`: `pull_request_target` con checkout del PR, acciones sin fijar a SHA,
-   `secrets` en jobs de forks.
+4. **X5 CI/CD + X19 cadena de suministro**: `.github/workflows/*`: `pull_request_target` con checkout del PR, acciones
+   sin fijar a SHA, `secrets` en jobs de forks. Para X19 corre `python3 SKILL/scripts/deps-revisar.py PROYECTO` (lockfiles,
+   scripts de npm `preinstall/install/postinstall`, rangos abiertos, confusión de dependencias, imagen base sin digest,
+   APT sin verificar — CVE-2026-109518). El malware de npm de 2026 corre al instalar o al importar: fija versiones.
    **X6 Registro**: busca el logger y qué eventos registra de verdad (login éxito/fallo, recuperación, cambio de rol o
    correo, acciones de admin, pagos/webhooks). ¿Los logs salen del servidor (handler remoto, Logpush, Sentry, Better
    Stack, Datadog) o solo van a un archivo/stdout del contenedor? ¿Registran contraseñas, tokens o datos personales?

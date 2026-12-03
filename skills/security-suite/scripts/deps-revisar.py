@@ -91,6 +91,50 @@ def revisar(proyecto):
                 H.append(("BAJA", "`apt-get install` sin un `apt-get update` reciente en la misma capa: puede instalar índices viejos", f"{rel}:{c[:m.start()].count(chr(10))+1}"))
             if "--no-install-recommends" not in ventana:
                 H.append(("BAJA", "`apt-get install` sin `--no-install-recommends`: más superficie de la necesaria", f"{rel}:{c[:m.start()].count(chr(10))+1}"))
+    # Rust (Cargo)
+    for r in archivos(proyecto, ["Cargo.toml"]):
+        hubo = True
+        rel = os.path.relpath(r, proyecto); carpeta = os.path.dirname(r)
+        c = leer(r)
+        es_bin = "[[bin]]" in c or "[package]" in c
+        if es_bin and not os.path.exists(os.path.join(carpeta, "Cargo.lock")):
+            H.append(("ALTA", f"`{rel}` (binario) sin `Cargo.lock` versionado: fija el árbol de dependencias y versiónalo", rel))
+        for m in re.finditer(r'(?m)^\s*([\w-]+)\s*=\s*\{[^}]*\b(git|path)\s*=', c):
+            H.append(("MEDIA", f"dependencia Rust `{m.group(1)}` por `{m.group(2)}=` (no crates.io): revisa su origen y fíjala por `rev`/commit", f"{rel}:{c[:m.start()].count(chr(10))+1}"))
+        if re.search(r"(?m)^\s*\[patch", c):
+            H.append(("BAJA", f"`[patch]` en `{rel}`: sustituye dependencias; confirma que apunta a algo de confianza", rel))
+        # cargo audit si está disponible (RustSec); si no, recomiéndalo
+        if os.path.exists(os.path.join(carpeta, "Cargo.lock")):
+            import subprocess
+            try:
+                p = subprocess.run(["cargo", "audit", "--quiet", "--color", "never"], cwd=carpeta,
+                                   capture_output=True, text=True, timeout=120)
+                sal = p.stdout + p.stderr
+                if "RUSTSEC" in sal:
+                    H.append(("ALTA", f"`cargo audit` reporta avisos de RustSec en `{rel}` (~{sal.count('RUSTSEC')}): actualiza las crates afectadas", rel))
+                elif p.returncode != 0 and re.search(r"no such (sub)?command|not installed|unknown command", sal, re.I):
+                    H.append(("MEDIA", f"instala y corre `cargo audit` sobre `{rel}` (RustSec): `cargo install cargo-audit && cargo audit`", rel))
+            except FileNotFoundError:
+                H.append(("MEDIA", f"instala y corre `cargo audit` sobre `{rel}` (RustSec): `cargo install cargo-audit && cargo audit`", rel))
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+    # Julia (Pkg)
+    for r in archivos(proyecto, ["Project.toml"]):
+        c = leer(r)
+        if "[deps]" not in c and "uuid" not in c.lower():
+            continue  # no es un Project.toml de Julia
+        hubo = True
+        rel = os.path.relpath(r, proyecto); carpeta = os.path.dirname(r)
+        if not os.path.exists(os.path.join(carpeta, "Manifest.toml")):
+            H.append(("MEDIA", f"proyecto Julia `{rel}` sin `Manifest.toml` versionado: fija las versiones exactas de todas las dependencias", rel))
+        if "[compat]" not in c:
+            H.append(("MEDIA", f"`{rel}` sin sección `[compat]`: acota las versiones de las dependencias (Julia instala la más nueva que encaje)", rel))
+    for r in archivos(proyecto, ["*.jl"]):
+        c = leer(r); rel = os.path.relpath(r, proyecto)
+        for m in re.finditer(r"\bdeserialize\s*\(", c):
+            H.append(("ALTA", f"`deserialize()` en `{rel}`: Julia ejecuta código al deserializar datos no confiables (como pickle). Usa JSON/un formato de datos.", f"{rel}:{c[:m.start()].count(chr(10))+1}")); break
+        for m in re.finditer(r"\b(eval|include_string)\s*\(", c):
+            H.append(("ALTA", f"`{m.group(1)}()` en `{rel}`: ejecuta código; nunca con texto del usuario", f"{rel}:{c[:m.start()].count(chr(10))+1}")); break
     return H, hubo
 
 

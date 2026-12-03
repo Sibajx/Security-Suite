@@ -32,5 +32,32 @@ tiene "$T/mal.md" "CVE-2026-109518" "detecta APT sin verificar"
 tiene "$T/mal.md" "confusión de dependencias" "detecta la dependencia interna sin scope"
 tiene "$T/mal.md" "sin fijar por digest" "detecta la imagen base sin digest"
 python3 "$S" "$T/bien" >/dev/null; chk "proyecto limpio: 0" "$?" 0
+# Rust
+mkdir -p "$T/rust/src"
+cat > "$T/rust/Cargo.toml" <<'RS'
+[package]
+name = "x"
+version = "0.1.0"
+[dependencies]
+foo = { git = "https://github.com/a/foo" }
+RS
+echo "fn main(){}" > "$T/rust/src/main.rs"
+python3 "$S" "$T/rust" --salida "$T/rust.md" >/dev/null; chk "Rust vulnerable: ALTA (1)" "$?" 1
+tiene "$T/rust.md" "sin .Cargo.lock. versionado" "detecta Cargo sin lockfile"
+tiene "$T/rust.md" "git=" "detecta dependencia Rust por git"
+
+# Julia
+mkdir -p "$T/julia"
+cat > "$T/julia/Project.toml" <<'JL'
+name = "App"
+uuid = "12345678-1234-1234-1234-123456789abc"
+[deps]
+HTTP = "cd3eb016-35fb-5094-929b-558a96fad6f3"
+JL
+printf 'using Serialization\nf(x) = deserialize(IOBuffer(x))\n' > "$T/julia/app.jl"
+python3 "$S" "$T/julia" --salida "$T/julia.md" >/dev/null; chk "Julia vulnerable: ALTA (1)" "$?" 1
+tiene "$T/julia.md" "deserialize" "detecta deserialize en Julia"
+tiene "$T/julia.md" "Manifest.toml" "detecta la falta de Manifest.toml"
+
 python3 "$S" "$T/vacio" >/dev/null; chk "sin package.json/Dockerfile: 2" "$?" 2
 exit $fallas

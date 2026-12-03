@@ -43,6 +43,7 @@ ssti-js casos/casos-nuevos.js:7
 ssti-js casos/casos-nuevos.js:8
 ssti-py casos/casos-nuevos.py:3
 redos-regex-del-usuario casos/casos-nuevos.py:5
+next-svg-peligroso casos/next-config-malo.js:2
 """.split("\n")[1:-1])
 faltan, sobran = sorted(set(esperado) - set(obtenido)), sorted(set(obtenido) - set(esperado))
 for x in esperado:

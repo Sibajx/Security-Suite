@@ -252,4 +252,12 @@ dependencias). Revisar:
 - **Base del contenedor**: imagen base reciente y fijada por digest (`@sha256:…`); `apt-get update` **antes** de instalar,
   `--no-install-recommends`, y **nunca** `--allow-unauthenticated` ni `[trusted=yes]` en las fuentes (CVE-2026-109518 de
   APT: un atacante en la red instala un paquete no verificado → root). Reconstruir para recoger parches del sistema.
-Script: `scripts/deps-revisar.py` (lockfiles, scripts de npm, rangos abiertos, confusión de dependencias, Dockerfile).
+- **Rust (Cargo)**: `Cargo.lock` versionado en binarios; dependencias por `git=`/`path=` revisadas y fijadas por commit;
+  `cargo audit` (base RustSec) en CI. Evitar `unsafe` sin justificar; `.unwrap()`/`panic!` sobre entrada del usuario = DoS.
+- **Julia (Pkg)**: `Manifest.toml` versionado y `[compat]` que acote versiones; revisar la base de avisos de Julia
+  (security.julialang.org), p. ej. CR/LF injection en HTTP.jl < 2.4.0. Nunca `deserialize`/`eval`/`include_string` con
+  datos del usuario (ejecutan código).
+- **Next.js**: mantener parcheado (muchos RCE/bypass de auth en 2026: SVG en la optimización de imágenes, middleware,
+  CVE-2026-94545/75604/64642…; versión segura ≥ 16.4.5 / 15.5.29). `dangerouslyAllowSVG` solo con CSP estricta.
+Script: `scripts/deps-revisar.py` (npm, Python, Rust/Cargo, Julia/Pkg y Dockerfile: lockfiles, scripts de instalación,
+rangos abiertos, confusión de dependencias, imagen base, `cargo audit`).

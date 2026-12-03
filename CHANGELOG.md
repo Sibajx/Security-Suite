@@ -2,6 +2,21 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es/). Versiones [SemVer](https://semver.org/lang/es/).
 
+## [1.5.0] — 2026-12-03
+
+### Agregado — Rust, Julia y Next.js (stacks que el usuario usa a diario)
+- **Rust (Cargo)** en `deps-revisar.py`: `Cargo.lock` en binarios, dependencias por `git=`/`path=`, `[patch]`, y
+  `cargo audit` (RustSec) si está instalado, o lo recomienda.
+- **Julia (Pkg)** en `deps-revisar.py`: `Manifest.toml` y `[compat]`, y `deserialize`/`eval`/`include_string` sobre
+  datos del usuario (ejecutan código). Referencia a security.julialang.org (p. ej. CR/LF en HTTP.jl < 2.4.0).
+- **Next.js**: regla de semgrep `next-svg-peligroso` (`dangerouslyAllowSVG: true`) y sección en la plantilla con los
+  CVEs de 2026 (RCE por SVG, bypass de middleware CVE-2026-64642, versión segura ≥ 16.4.5 / 15.5.29).
+- X19 ampliado a estos ecosistemas; pruebas en `probar-deps.sh` y `probar-semgrep.sh`.
+
+### Contexto
+Incorpora avisos recientes: CVEs críticos de Next.js en 2026 (SVG/imagen, middleware), RustSec (bytes/lru/thrift/
+wasmtime) y la base de avisos de Julia (HTTP.jl, paquetes `_jll`).
+
 ## [1.4.0] — 2026-12-03
 
 ### Agregado — más clases de ataque (cada una con reglas/pruebas)
